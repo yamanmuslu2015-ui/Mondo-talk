@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Standard user profile for SocialTubeTalk",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoURL": { "type": "string", "format": "uri" },
+        "description": { "type": "string" },
+        "followerCount": { "type": "number" },
+        "followingCount": { "type": "number" },
+        "lastUsernameUpdate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Video content uploaded by users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "videoUrl": { "type": "string", "format": "uri" },
+        "thumbnailUrl": { "type": "string", "format": "uri" },
+        "likesCount": { "type": "number" },
+        "viewsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "videoUrl", "title"]
+    },
+    "FeedPost": {
+      "title": "FeedPost",
+      "description": "Microblog-style posts in the feed",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "content": { "type": "string" },
+        "imageUrl": { "type": "string", "format": "uri" },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "content"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Comments on videos or posts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "parentId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "authorId", "text"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Message in direct chat, group, or channel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "type": { "type": "string", "enum": ["text", "image", "video", "voice", "video_circle", "file"] },
+        "imageUrl": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "audioUrl": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "fileInfo": { "type": "object" },
+        "reactions": { "type": "object" },
+        "replyTo": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "type"]
+    },
+    "Group": {
+        "title": "Group",
+        "description": "Multi-user group chat",
+        "type": "object",
+        "properties": {
+            "name": { "type": "string" },
+            "photoURL": { "type": "string" },
+            "ownerId": { "type": "string" },
+            "members": { "type": "array" },
+            "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["name", "ownerId", "members"]
+    },
+    "Channel": {
+        "title": "Channel",
+        "description": "Public or private broadcasting channel",
+        "type": "object",
+        "properties": {
+            "name": { "type": "string" },
+            "photoURL": { "type": "string" },
+            "ownerId": { "type": "string" },
+            "subscribers": { "type": "array" },
+            "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["name", "ownerId", "subscribers"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Follower relationship",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string" },
+        "followingId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "followingId"]
+    },
+    "ChatRequest": {
+        "title": "ChatRequest",
+        "description": "Request to start a chat",
+        "type": "object",
+        "properties": {
+            "fromId": { "type": "string" },
+            "toId": { "type": "string" },
+            "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+            "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["fromId", "toId", "status"]
+    },
+    "Story": {
+        "title": "Story",
+        "description": "Transient user stories that expire after 24 hours",
+        "type": "object",
+        "properties": {
+            "id": { "type": "string" },
+            "authorId": { "type": "string" },
+            "authorName": { "type": "string" },
+            "authorPhoto": { "type": "string" },
+            "imageUrl": { "type": "string" },
+            "videoUrl": { "type": "string" },
+            "type": { "type": "string", "enum": ["image", "video"] },
+            "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["authorId", "type", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users": {
+        "schema": "User",
+        "description": "Collection of user profiles"
+    },
+    "videos": {
+        "schema": "Video",
+        "description": "Collection of uploaded videos"
+    },
+    "posts": {
+        "schema": "FeedPost",
+        "description": "Collection of community feed posts"
+    },
+    "stories": {
+        "schema": "Story",
+        "description": "Collection of user stories"
+    },
+    "videos/{videoId}/comments": {
+        "schema": "Comment",
+        "description": "Nested comments for a specific video"
+    },
+    "posts/{postId}/comments": {
+        "schema": "Comment",
+        "description": "Nested comments for a specific post"
+    },
+    "chats/{chatId}/messages": {
+        "schema": "Message",
+        "description": "Messages within a specific chat room"
+    },
+    "subscriptions": {
+        "schema": "Subscription",
+        "description": "Global collection of follow relationships"
+    },
+    "chatRequests": {
+        "schema": "ChatRequest",
+        "description": "Collection of chat invitation requests"
+    },
+    "groups": {
+        "schema": "Group",
+        "description": "Collection of group chats"
+    },
+    "groups/{groupId}/messages": {
+        "schema": "Message",
+        "description": "Messages within a group"
+    },
+    "channels": {
+        "schema": "Channel",
+        "description": "Collection of broadcast channels"
+    },
+    "channels/{channelId}/messages": {
+        "schema": "Message",
+        "description": "Messages within a channel"
+    },
+    "calls": {
+        "schema": "object",
+        "description": "Signaling for video calls"
+    }
+  }
+}

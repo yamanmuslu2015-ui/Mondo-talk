@@ -1,0 +1,156 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // User { uid, username, displayName, photoURL, description, followerCount, followingCount, lastUsernameUpdate, createdAt }
+    // Video { authorId, authorName, title, description, videoUrl, thumbnailUrl, likesCount, viewsCount, createdAt }
+    // FeedPost { authorId, authorName, content, imageUrl, likesCount, createdAt }
+    // Comment { parentId, authorId, authorName, text, createdAt }
+    // Message { senderId, receiverId, text, createdAt }
+    // Subscription { followerId, followingId, createdAt }
+    // ChatRequest { fromId, toId, status, createdAt }
+    // Story { authorId, type, imageUrl, videoUrl, createdAt }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email == 'yamanmuslu2015@gmail.com' ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true
+      );
+    }
+
+    function isBanned() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/bannedUsers/$(request.auth.uid));
+    }
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'username', 'displayName']) &&
+             data.username is string && data.username.size() >= 3 &&
+             data.displayName is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /bannedUsers/{uid} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read: if true; 
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (isOwner(userId) || isAdmin()) || (isAuthenticated() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followerCount']));
+    }
+
+    // Videos
+    match /videos/{videoId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && !isBanned() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isAuthenticated() && !isBanned();
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isAuthenticated() && !isBanned();
+        allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+      }
+    }
+
+    // Posts
+    match /posts/{postId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && !isBanned() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isAuthenticated() && !isBanned();
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isAuthenticated() && !isBanned();
+        allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+      }
+    }
+
+    // Subscriptions
+    match /subscriptions/{subId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && !isBanned() && request.resource.data.followerId == request.auth.uid;
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.followerId == request.auth.uid);
+    }
+
+    // Chats and Messages
+    match /chatRequests/{requestId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && !isBanned() && request.resource.data.fromId == request.auth.uid;
+      allow update: if isAuthenticated() && !isBanned() && (request.auth.uid == resource.data.toId || request.auth.uid == resource.data.fromId);
+    }
+
+    match /chats/{chatId}/messages/{messageId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && !isBanned() && request.resource.data.senderId == request.auth.uid;
+      allow update: if isAdmin() || (isAuthenticated() && !isBanned() && (resource.data.senderId == request.auth.uid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])));
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.senderId == request.auth.uid);
+    }
+
+    match /groups/{groupId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && !isBanned();
+      allow update: if isAdmin() || (isAuthenticated() && !isBanned() && (request.resource.data.members.hasAny([request.auth.uid]) || resource.data.ownerId == request.auth.uid));
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && !isBanned() && get(/databases/$(database)/documents/groups/$(groupId)).data.members.hasAny([request.auth.uid]);
+        allow update: if isAdmin() || (isAuthenticated() && !isBanned() && (resource.data.senderId == request.auth.uid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])));
+        allow delete: if isAdmin() || (isAuthenticated() && resource.data.senderId == request.auth.uid);
+      }
+    }
+
+    match /channels/{channelId} {
+      allow read: if true;
+      allow create: if isAdmin() || (isAuthenticated() && !isBanned());
+      allow update: if isAdmin() || (isAuthenticated() && !isBanned() && (
+        resource.data.ownerId == request.auth.uid || 
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subscribers'])
+      ));
+
+      match /messages/{messageId} {
+        allow read: if true;
+        allow create: if isAdmin() || (isAuthenticated() && !isBanned() && (
+            get(/databases/$(database)/documents/channels/$(channelId)).data.ownerId == request.auth.uid ||
+            (get(/databases/$(database)/documents/channels/$(channelId)).data.ownerEmail == request.auth.token.email)
+        ));
+        allow update: if isAdmin() || (isAuthenticated() && !isBanned() && (
+            get(/databases/$(database)/documents/channels/$(channelId)).data.ownerId == request.auth.uid ||
+            (get(/databases/$(database)/documents/channels/$(channelId)).data.ownerEmail == request.auth.token.email)
+        ));
+        allow delete: if isAdmin() || (isAuthenticated() && resource.data.senderId == request.auth.uid);
+      }
+    }
+
+    match /calls/{callId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Stories
+    match /stories/{storyId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.authorId == request.auth.uid;
+    }
+  }
+}

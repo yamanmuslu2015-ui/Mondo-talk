@@ -1,0 +1,9 @@
+{
+  "name": "Mondo",
+  "description": "Mondo is a next-gen social network for video, news, and real-time communication. It combines the energy of short-form video with the power of private messaging and broadcast channels.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": []
+}
